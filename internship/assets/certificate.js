@@ -9,6 +9,8 @@
  *   CBCertificate.downloadPng(data)            → Promise
  *
  * data = { fullName, college, from, to, certificateId, issuedOn, sample }
+ * Design v2 (Dec 2026): blue frame with corner swooshes, laurels, "Key Areas Covered" bar,
+ * icons and a "Scan to Verify" QR code (assets/qrcode.js, loaded before this file).
  *        (dates are 'YYYY-MM-DD'; sample:true stamps a SAMPLE watermark)
  *
  * Wording, signatory and the verify link come from CB_INTERNSHIP.certificate in config.js.
@@ -23,7 +25,8 @@
     var c = (window.CB_INTERNSHIP || {}).certificate || {};
     return {
       program: c.program || 'CodeBuzz AI Internship Program',
-      description: c.description || 'a two-week virtual internship covering programming fundamentals, system design and the basics of AI, completed with a hands-on project.',
+      description: c.description || 'A two-week virtual internship with structured technical learning and the successful completion of a hands-on project.',
+      keyAreas: (c.keyAreas && c.keyAreas.length) ? c.keyAreas : ['Programming Fundamentals', 'System Design', 'AI Fundamentals', 'Hands-on Project'],
       signatoryName: c.signatoryName || '',
       signatoryTitle: c.signatoryTitle || 'CodeBuzz.ai',
       signatureImage: c.signatureImage || '',
@@ -50,7 +53,7 @@
   }
   function loadFonts() {
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
-    var want = ['400 20px "DM Sans"', '500 20px "DM Sans"', '600 20px "DM Sans"', '700 20px "DM Sans"', '500 20px "JetBrains Mono"'];
+    var want = ['400 20px "DM Sans"', '500 20px "DM Sans"', '600 20px "DM Sans"', '700 20px "DM Sans"', '500 20px "JetBrains Mono"', '700 20px "Lora"'];
     var all = Promise.all(want.map(function (f) { return document.fonts.load(f).catch(function () {}); }));
     // Never wait more than 3s for web fonts: the fallback fonts still give a clean certificate
     return Promise.race([all, new Promise(function (r) { setTimeout(r, 3000); })]);
@@ -85,141 +88,258 @@
     return min;
   }
 
-  function paint(ctx, d, assets) {
-    var c = cfg(), cx = W / 2;
+  // ---------- Drawing helpers for the v2 design ----------
+  var BLUE = '#1A5CE6', NAVY = '#0B1533', TEXT = '#1F2430', SUB = '#3A4150', LEAF = '#7A8796';
+  var SERIF = '"Lora", Georgia, "Times New Roman", serif';
 
-    // Paper
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, W, H);
-
-    // Brand line across the top edge, then a single hairline frame
-    var g = ctx.createLinearGradient(0, 0, W, 0);
-    g.addColorStop(0, '#00C2FF'); g.addColorStop(1, '#8B5CF6');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, 6);
-    ctx.strokeStyle = LINE; ctx.lineWidth = 1;
-    ctx.strokeRect(36.5, 40.5, W - 73, H - 77);
-
-    // Logo: the CodeBuzz "CB" badge (same mark as the site favicon), drawn as vectors so it stays sharp in print
-    var bs = 58, bx = cx - bs / 2, by = 84, br = 14;
-    ctx.fillStyle = BADGE;
+  function rr(ctx, x, y, w, h, r) {             // rounded-rectangle path
     ctx.beginPath();
-    ctx.moveTo(bx + br, by);
-    ctx.arcTo(bx + bs, by, bx + bs, by + bs, br); ctx.arcTo(bx + bs, by + bs, bx, by + bs, br);
-    ctx.arcTo(bx, by + bs, bx, by, br); ctx.arcTo(bx, by, bx + bs, by, br);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#111111';
-    ctx.font = '500 25px "Helvetica Neue", Helvetica, Arial, ' + SANS;
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function badge(ctx, x, y, s) {                // the CodeBuzz "CB" mark (same as the favicon)
+    ctx.fillStyle = BADGE;
+    rr(ctx, x, y, s, s, s * 0.24); ctx.fill();
+    ctx.fillStyle = NAVY;
+    ctx.font = '600 ' + (s * 0.44) + 'px ' + SANS;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('CB', cx, by + bs / 2 + 1.5);
-    var y;
+    ctx.fillText('CB', x + s / 2, y + s / 2 + s * 0.03);
     ctx.textBaseline = 'alphabetic';
-    ctx.font = '700 19px ' + SANS;
-    var w1 = ctx.measureText('CodeBuzz').width, w2 = ctx.measureText('.ai').width, wx = cx - (w1 + w2) / 2;
+  }
+  function wordmark(ctx, x, y, size, align) {   // "CodeBuzz" + blue ".ai"; returns its width
+    ctx.font = '700 ' + size + 'px ' + SANS;
+    var w1 = ctx.measureText('CodeBuzz').width, w2 = ctx.measureText('.ai').width, w = w1 + w2;
+    var sx = align === 'center' ? x - w / 2 : x;
     ctx.textAlign = 'left';
-    ctx.fillStyle = INK; ctx.fillText('CodeBuzz', wx, 172);
-    ctx.fillStyle = '#0095CC'; ctx.fillText('.ai', wx + w1, 172);
+    ctx.fillStyle = NAVY; ctx.fillText('CodeBuzz', sx, y);
+    ctx.fillStyle = BLUE; ctx.fillText('.ai', sx + w1, y);
+    return w;
+  }
+  function laurel(ctx, x, y, dir) {             // a small olive branch; dir = -1 (left) or 1 (right)
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(dir, 1); ctx.rotate(-0.32);          // lean outwards like a wreath
+    ctx.strokeStyle = LEAF; ctx.fillStyle = LEAF; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 26); ctx.quadraticCurveTo(-30, 10, -22, -34); ctx.stroke();
+    for (var i = 0; i < 6; i++) {
+      var t = i / 5, px = -30 * 2 * t * (1 - t) - 22 * t * t, py = 26 * (1 - t) * (1 - t) + 10 * 2 * t * (1 - t) - 34 * t * t;
+      [-1, 1].forEach(function (side) {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate((side < 0 ? -1.15 : 0.35) + t * 0.5);
+        ctx.beginPath(); ctx.ellipse(0, -7, 3.4, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+    }
+    ctx.restore();
+  }
+  function icon(ctx, kind, x, y, s) {           // simple line icons, centred on (x, y), size s
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(s / 32, s / 32);
+    ctx.strokeStyle = BLUE; ctx.fillStyle = BLUE; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (kind === 'calendar') {
+      rr(ctx, -14, -11, 28, 25, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-14, -3); ctx.lineTo(14, -3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-7, -15); ctx.lineTo(-7, -8); ctx.moveTo(7, -15); ctx.lineTo(7, -8); ctx.stroke();
+    } else if (kind === 'award') {
+      ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(-10, 16); ctx.lineTo(-5, 14); ctx.lineTo(-2, 18); ctx.lineTo(0, 9);
+      ctx.moveTo(6, 6); ctx.lineTo(10, 16); ctx.lineTo(5, 14); ctx.lineTo(2, 18); ctx.lineTo(0, 9); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -4, 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();                                    // star
+      for (var i = 0; i < 10; i++) {
+        var a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6;
+        ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, -4 + Math.sin(a) * r);
+      }
+      ctx.closePath(); ctx.fill();
+    } else if (kind === 'building') {
+      ctx.beginPath(); ctx.rect(-12, -14, 15, 29); ctx.rect(3, -4, 10, 19); ctx.stroke();
+      [-8, -2].forEach(function (cx) { [-8, -1, 6].forEach(function (cy) { ctx.fillRect(cx - 1.6, cy - 1.6, 3.2, 3.2); }); });
+      ctx.fillRect(6.4, 2, 3.2, 3.2); ctx.fillRect(6.4, 8, 3.2, 3.2);
+    } else if (kind === 'shield') {
+      ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(12, -10); ctx.lineTo(12, 0);
+      ctx.quadraticCurveTo(12, 11, 0, 16); ctx.quadraticCurveTo(-12, 11, -12, 0); ctx.lineTo(-12, -10); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-5.5, 0.5); ctx.lineTo(-1.5, 4.5); ctx.lineTo(6, -4); ctx.stroke();
+    } else if (kind === 'laptop') {
+      rr(ctx, -12, -12, 24, 17, 2.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-16, 10); ctx.lineTo(16, 10); ctx.stroke();
+      ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(-4, -7); ctx.lineTo(-7.5, -3.5); ctx.lineTo(-4, 0);
+      ctx.moveTo(4, -7); ctx.lineTo(7.5, -3.5); ctx.lineTo(4, 0);
+      ctx.moveTo(1.5, -8); ctx.lineTo(-1.5, 1); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function waves(ctx) {                          // soft blue swooshes in the top-left and bottom-right corners
+    function corner() {
+      var g1 = ctx.createLinearGradient(0, 0, 330, 330);
+      g1.addColorStop(0, 'rgba(120,196,250,.55)'); g1.addColorStop(1, 'rgba(214,238,255,0)');
+      ctx.fillStyle = g1;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(360, 0);
+      ctx.bezierCurveTo(230, 30, 90, 120, 0, 380); ctx.closePath(); ctx.fill();
+      var g2 = ctx.createLinearGradient(0, 0, 220, 220);
+      g2.addColorStop(0, 'rgba(26,120,230,.75)'); g2.addColorStop(1, 'rgba(70,170,245,.15)');
+      ctx.fillStyle = g2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(205, 0);
+      ctx.bezierCurveTo(120, 22, 46, 80, 0, 215); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(258, 0); ctx.bezierCurveTo(160, 26, 64, 98, 0, 290); ctx.stroke();
+    }
+    ctx.save(); corner(); ctx.restore();
+    ctx.save(); ctx.translate(W, H); ctx.rotate(Math.PI); corner(); ctx.restore();
+  }
+  function qr(ctx, text, x, y, size) {           // QR code with the CB badge in the middle (error correction H)
+    if (!window.CBQR) return false;
+    var m;
+    try { m = window.CBQR.matrix(text, 'H'); } catch (e) { return false; }
+    var n = m.length, quiet = 2, cell = size / (n + quiet * 2);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = NAVY;
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
+      if (m[r][c]) ctx.fillRect(x + (c + quiet) * cell, y + (r + quiet) * cell, cell + 0.35, cell + 0.35);
+    }
+    var bs = size * 0.22, bx = x + size / 2 - bs / 2, by = y + size / 2 - bs / 2;
+    ctx.fillStyle = '#FFFFFF'; rr(ctx, bx - 2, by - 2, bs + 4, bs + 4, bs * 0.28); ctx.fill();
+    badge(ctx, bx, by, bs);
+    return true;
+  }
 
-    // Title
-    ctx.fillStyle = GREY;
-    ctx.font = '600 13px ' + SANS;
-    tracked(ctx, 'CERTIFICATE OF COMPLETION', cx, 228, 5.2, 'center');
+  function paint(ctx, d, assets) {
+    var c = cfg(), cx = W / 2, y;
+    var verifyLink = 'https://' + c.verifyUrl.replace(/^https?:\/\//, '').replace(/\/verify$/, '/verify.html') +
+      (d.certificateId ? '?id=' + encodeURIComponent(d.certificateId) : '');
 
-    ctx.fillStyle = FAINT;
-    ctx.font = '400 15px ' + SANS;
-    ctx.textAlign = 'center';
-    ctx.fillText('This is to certify that', cx, 282);
+    // Paper, corner swooshes, blue frame
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); rr(ctx, 14, 14, W - 28, H - 28, 22); ctx.clip(); waves(ctx); ctx.restore();
+    var fg = ctx.createLinearGradient(0, 0, W, H);
+    fg.addColorStop(0, '#1E88F0'); fg.addColorStop(1, '#1550C8');
+    ctx.strokeStyle = fg; ctx.lineWidth = 5;
+    rr(ctx, 14, 14, W - 28, H - 28, 22); ctx.stroke();
+
+    // Logo: badge + wordmark, centred together
+    ctx.font = '700 44px ' + SANS;
+    var bs = 66, gap = 16, wm = ctx.measureText('CodeBuzz.ai').width, lx = cx - (bs + gap + wm) / 2;
+    badge(ctx, lx, 46, bs);
+    wordmark(ctx, lx + bs + gap, 94, 44, 'left');
+
+    // Title between laurels
+    ctx.fillStyle = NAVY;
+    ctx.font = '700 21px ' + SANS;
+    var tw = tracked(ctx, 'CERTIFICATE OF INTERNSHIP COMPLETION', cx, 172, 2.8, 'center');
+    laurel(ctx, cx - tw / 2 - 48, 166, -1);
+    laurel(ctx, cx + tw / 2 + 48, 166, 1);
+
+    ctx.fillStyle = TEXT; ctx.textAlign = 'center';
+    ctx.font = '400 17px ' + SANS;
+    ctx.fillText('This is to certify that', cx, 214);
 
     // Name
-    ctx.fillStyle = INK;
     var name = d.fullName || '';
-    fit(ctx, name, 600, 60, 30, W - 260);
+    ctx.fillStyle = NAVY;
+    for (var fs = 50; fs > 28; fs -= 1) { ctx.font = '700 ' + fs + 'px ' + SERIF; if (ctx.measureText(name).width <= W - 240) break; }
     ctx.textAlign = 'center';
-    ctx.fillText(name, cx, 352);
-
-    // Short brand rule under the name
-    var rg = ctx.createLinearGradient(cx - 36, 0, cx + 36, 0);
-    rg.addColorStop(0, '#00C2FF'); rg.addColorStop(1, '#8B5CF6');
-    ctx.fillStyle = rg;
-    ctx.fillRect(cx - 36, 378, 72, 3);
+    ctx.fillText(name, cx, 276);
 
     // College
-    y = 418;
+    y = 312;
     if (d.college) {
-      ctx.fillStyle = GREY;
-      fit(ctx, d.college, 500, 17, 12, W - 300);
+      ctx.fillStyle = TEXT;
+      fit(ctx, d.college, 400, 19, 12, W - 300);
       ctx.fillText(d.college, cx, y);
       y += 40;
-    } else y += 6;
+    } else y += 8;
 
-    // Statement
-    ctx.fillStyle = GREY;
-    ctx.font = '400 16.5px ' + SANS;
+    // Statement + program + description
+    ctx.fillStyle = TEXT; ctx.font = '400 18px ' + SANS;
     ctx.fillText('has successfully completed the', cx, y);
-    y += 34;
-    ctx.fillStyle = INK;
-    ctx.font = '600 24px ' + SANS;
+    y += 44;
+    ctx.fillStyle = BLUE;
+    fit(ctx, c.program, 700, 33, 22, W - 220);
     ctx.fillText(c.program, cx, y);
     y += 32;
-    ctx.fillStyle = GREY;
-    ctx.font = '400 15.5px ' + SANS;
-    wrap(ctx, c.description, 640).forEach(function (line) { ctx.fillText(line, cx, y); y += 25; });
+    ctx.fillStyle = TEXT; ctx.font = '400 16.5px ' + SANS;
+    wrap(ctx, c.description, 690).slice(0, 2).forEach(function (line) { ctx.fillText(line, cx, y); y += 24; });
 
-    // Details row: period · the student's unique ID · issued on
-    var rowY = 612, cols = [
-      ['INTERNSHIP PERIOD', longDate(d.from, true) + '  –  ' + longDate(d.to, true), SANS],
-      ['UNIQUE ID', d.certificateId || '', MONO],
-      ['ISSUED ON', longDate(d.issuedOn), SANS]
-    ];
-    var left = 110, right = W - 110, colW = (right - left) / 3;
-    ctx.strokeStyle = LINE; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(left, rowY - 34.5); ctx.lineTo(right, rowY - 34.5); ctx.stroke();
-    cols.forEach(function (col, i) {
-      var x = left + colW * i + colW / 2;
-      ctx.fillStyle = FAINT;
-      ctx.font = '600 9.5px ' + SANS;
-      tracked(ctx, col[0], x, rowY, 2.2, 'center');
-      ctx.fillStyle = INK;
-      for (var fs = col[2] === MONO ? 15 : 16; fs > 9; fs -= 0.5) {      // shrink a long value to stay inside its column
-        ctx.font = '500 ' + fs + 'px ' + col[2];
-        if (ctx.measureText(col[1]).width <= colW - 36) break;
-      }
-      ctx.textAlign = 'center';
-      ctx.fillText(col[1], x, rowY + 26);
-      if (i) { ctx.beginPath(); ctx.moveTo(left + colW * i + .5, rowY - 14); ctx.lineTo(left + colW * i + .5, rowY + 32); ctx.stroke(); }
+    // Key areas bar
+    var px = 112, pw = W - 224, ph = 44, py = Math.max(y + 2, 494);
+    var pg = ctx.createLinearGradient(px, 0, px + pw, 0);
+    pg.addColorStop(0, '#DCEEFE'); pg.addColorStop(0.5, '#EAF5FF'); pg.addColorStop(1, '#DCEEFE');
+    ctx.fillStyle = pg; rr(ctx, px, py, pw, ph, ph / 2); ctx.fill();
+    var items = c.keyAreas, label = 'Key Areas Covered', midY = py + ph / 2 + 5.5;
+    ctx.font = '700 15.5px ' + SANS; var lw = ctx.measureText(label).width;
+    ctx.font = '400 15.5px ' + SANS;
+    var iw = items.map(function (t) { return ctx.measureText(t).width; });
+    var content = 30 + 10 + lw + iw.reduce(function (a, b) { return a + b; }, 0);
+    var slots = items.length, space = (pw - 48 - content) / slots;     // even gaps, a divider in the middle of each
+    var xx = px + 24;
+    icon(ctx, 'laptop', xx + 15, py + ph / 2, 30); xx += 40;
+    ctx.textAlign = 'left'; ctx.fillStyle = BLUE; ctx.font = '700 15.5px ' + SANS; ctx.fillText(label, xx, midY); xx += lw;
+    items.forEach(function (t, i) {
+      ctx.strokeStyle = '#5B6475'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(xx + space / 2, py + 12); ctx.lineTo(xx + space / 2, py + ph - 12); ctx.stroke();
+      xx += space;
+      ctx.fillStyle = TEXT; ctx.font = '400 15.5px ' + SANS; ctx.fillText(t, xx, midY); xx += iw[i];
     });
 
-    // Signatory (left) and verification note (right)
-    var footY = 714;
-    ctx.textAlign = 'left';
-    if (assets.signature) {
-      var sh = 38, sw = sh * assets.signature.width / assets.signature.height;
-      ctx.drawImage(assets.signature, left, footY - 22 - sh, sw, sh);
-    }
-    if (c.signatoryName) {
-      ctx.fillStyle = INK;
-      ctx.font = '600 13.5px ' + SANS;
-      ctx.fillText(c.signatoryName, left, footY - 4);
-      ctx.fillStyle = GREY;
-      ctx.font = '400 11.5px ' + SANS;
-      ctx.fillText(c.signatoryTitle, left, footY + 13);
-    } else {
-      // No named signatory: "Issued by" over the organisation, mirroring the verify note on the right
-      ctx.fillStyle = FAINT;
-      ctx.font = '400 10.5px ' + SANS;
-      ctx.fillText('Issued by', left, footY - 4);
-      ctx.fillStyle = INK;
-      ctx.font = '600 12.5px ' + SANS;
-      ctx.fillText(c.signatoryTitle, left, footY + 13);
-    }
+    // Details: period · certificate ID · issued on
+    var rowY = py + ph + 56, left = 100, right = W - 100, colW = (right - left) / 3;
+    var cols = [
+      ['calendar', 'INTERNSHIP PERIOD', longDate(d.from, true) + ' – ' + longDate(d.to, true)],
+      ['award', 'CERTIFICATE ID', d.certificateId || ''],
+      ['calendar', 'ISSUED ON', longDate(d.issuedOn)]
+    ];
+    cols.forEach(function (col, i) {
+      var x0 = left + colW * i, inner = colW - 40;
+      ctx.font = '700 19px ' + SANS;
+      var vw = Math.min(ctx.measureText(col[2]).width, inner - 46);
+      ctx.font = '600 11.5px ' + SANS;
+      var block = 46 + Math.max(vw, ctx.measureText(col[1]).width + col[1].length * 2.4);
+      var bx = x0 + (colW - block) / 2;
+      icon(ctx, col[0], bx + 17, rowY + 6, 34);
+      ctx.fillStyle = SUB; ctx.font = '600 11.5px ' + SANS;
+      tracked(ctx, col[1], bx + 46, rowY - 6, 2.4, 'left');
+      ctx.fillStyle = NAVY;
+      for (var f = 19; f > 11; f -= 0.5) { ctx.font = '700 ' + f + 'px ' + SANS; if (ctx.measureText(col[2]).width <= inner - 46) break; }
+      ctx.textAlign = 'left'; ctx.fillText(col[2], bx + 46, rowY + 22);
+      if (i) {
+        ctx.strokeStyle = '#9AA3B2'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x0 + .5, rowY - 22); ctx.lineTo(x0 + .5, rowY + 30); ctx.stroke();
+      }
+    });
 
-    ctx.textAlign = 'right';
-    ctx.fillStyle = FAINT;
-    ctx.font = '400 10.5px ' + SANS;
-    ctx.fillText('Verify this certificate at', right, footY - 4);
-    ctx.fillStyle = GREY;
-    ctx.font = '500 11.5px ' + SANS;
-    ctx.fillText(c.verifyUrl + (d.certificateId ? '  ·  Unique ID ' + d.certificateId : ''), right, footY + 13);
+    // Rule
+    var ruleY = rowY + 58;
+    ctx.strokeStyle = '#B8C0CC'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(left, ruleY + .5); ctx.lineTo(right, ruleY + .5); ctx.stroke();
+
+    // Footer: issued by · verify link · QR
+    var fy = ruleY + 40, qs = 86, qx = right - qs - 6, qy = ruleY + 10;
+    var hasQr = qr(ctx, verifyLink, qx, qy, qs);
+    var fRight = hasQr ? qx - 30 : right, fW = fRight - left;
+    // Issued by (left third)
+    icon(ctx, 'building', left + 18, fy + 2, 38);
+    if (c.signatoryName) {
+      ctx.textAlign = 'left'; ctx.fillStyle = NAVY; ctx.font = '700 17px ' + SANS; ctx.fillText(c.signatoryName, left + 46, fy - 4);
+      ctx.fillStyle = SUB; ctx.font = '400 14px ' + SANS; ctx.fillText(c.signatoryTitle, left + 46, fy + 16);
+    } else {
+      ctx.textAlign = 'left'; ctx.fillStyle = TEXT; ctx.font = '400 15px ' + SANS; ctx.fillText('Issued by', left + 46, fy - 6);
+      if (c.signatoryTitle === 'CodeBuzz.ai') wordmark(ctx, left + 46, fy + 18, 21, 'left');
+      else { ctx.fillStyle = NAVY; ctx.font = '700 21px ' + SANS; ctx.fillText(c.signatoryTitle, left + 46, fy + 18); }
+    }
+    // divider
+    var dv = left + fW * 0.36;
+    ctx.strokeStyle = '#9AA3B2'; ctx.beginPath(); ctx.moveTo(dv + .5, fy - 26); ctx.lineTo(dv + .5, fy + 30); ctx.stroke();
+    // Verify
+    var vx = dv + 34;
+    icon(ctx, 'shield', vx + 14, fy + 2, 36);
+    ctx.textAlign = 'left'; ctx.fillStyle = TEXT; ctx.font = '400 15px ' + SANS; ctx.fillText('Verify this certificate at', vx + 42, fy - 6);
+    ctx.fillStyle = BLUE; ctx.font = '700 17px ' + SANS; ctx.fillText(c.verifyUrl, vx + 42, fy + 18);
+    if (hasQr) {
+      ctx.beginPath(); ctx.moveTo(qx - 22.5, fy - 26); ctx.lineTo(qx - 22.5, fy + 30); ctx.stroke();
+      ctx.fillStyle = TEXT; ctx.font = '500 12.5px ' + SANS; ctx.textAlign = 'center';
+      ctx.fillText('Scan to Verify', qx + qs / 2, qy + qs + 15);
+    }
 
     if (d.sample) {
       ctx.save();

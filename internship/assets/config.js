@@ -22,7 +22,8 @@
     // Certificate template (assets/certificate.js). Students download it once an admin enables it.
     certificate: {
       program: 'CodeBuzz AI Internship Program',
-      description: 'a two-week virtual internship covering programming fundamentals, system design and the basics of AI, completed with a hands-on project.',
+      description: 'A two-week virtual internship with structured technical learning and the successful completion of a hands-on project.',
+      keyAreas: ['Programming Fundamentals', 'System Design', 'AI Fundamentals', 'Hands-on Project'],   // the "Key Areas Covered" bar
       signatoryName: '',                             // no person's name on the certificate: it is issued by CodeBuzz.ai
       signatoryTitle: 'CodeBuzz.ai',                 // printed bottom-left under "Issued by"
       signatureImage: '',                            // optional: path to a transparent PNG of the signature, e.g. 'assets/signature.png'

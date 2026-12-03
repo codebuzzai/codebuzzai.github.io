@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Verify a Certificate · CodeBuzz AI Internship Program</title>
-  <meta name="description" content="Check that a CodeBuzz AI Internship Program certificate is genuine by entering its Unique ID." />
+  <meta name="description" content="Check that a CodeBuzz AI Internship Program certificate is genuine by entering its Certificate ID." />
   <meta name="theme-color" content="#0D1117" />
   <link rel="icon" type="image/png" href="../assets/images/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,10 +28,10 @@
     <div class="auth-card verify-card">
       <span class="eyebrow">Certificate verification</span>
       <h1>Verify a certificate</h1>
-      <p class="sub">Enter the student’s Unique ID printed on a CodeBuzz AI Internship Program certificate to confirm it is genuine.</p>
+      <p class="sub">Enter the Certificate ID printed on a CodeBuzz AI Internship Program certificate (or scan its QR code) to confirm it is genuine.</p>
       <form id="f-verify" novalidate>
         <div class="field">
-          <label for="cid">Unique ID</label>
+          <label for="cid">Certificate ID</label>
           <input class="ctrl" id="cid" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="e.g. CBI26-7K4QMX" style="font-family:var(--font-m);text-transform:uppercase" />
         </div>
         <button class="btn btn-primary" type="submit">Verify</button>
@@ -62,7 +62,7 @@
     function verify(id) {
       P.msg($('m'), ''); $('result').hidden = true;
       id = id.trim().toUpperCase();
-      if (id.length < 4) return P.msg($('m'), 'Enter the Unique ID printed on the certificate.');
+      if (id.length < 4) return P.msg($('m'), 'Enter the Certificate ID printed on the certificate.');
       P.busy(btn, true, 'Checking\u2026');
       P.api('/certificates/verify/' + encodeURIComponent(id)).then(function (r) {
         P.busy(btn, false);
@@ -77,7 +77,7 @@
           row('Name', c.fullName) + row('College', c.college) +
           row('Program', c.program || P.CFG.certificate.program) +
           row('Internship period', C.longDate(c.from) + ' \u2013 ' + C.longDate(c.to)) +
-          row('Unique ID', c.certificateId) + row('Issued on', C.longDate(c.issuedOn)) +
+          row('Certificate ID', c.certificateId) + row('Issued on', C.longDate(c.issuedOn)) +
           '</dl>';
         $('result').hidden = false;
       });

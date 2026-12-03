@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="../assets/images/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Lora:wght@700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/internship.css" />
   <!-- Analytics: PostHog + Meta Pixel + Google Analytics 4 (assets/js/analytics.js) -->
   <script src="/assets/js/analytics.js"></script>
@@ -54,6 +54,7 @@
   <script src="assets/config.js"></script>
   <script src="assets/common.js"></script>
   <script src="assets/portal.js"></script>
+  <script src="assets/qrcode.js"></script>
   <script src="assets/certificate.js"></script>
   <script>
   (function () {
@@ -62,13 +63,13 @@
 
     function show(data) {
       $('title').textContent = sample ? 'Certificate template' : 'Your certificate';
-      $('sub').textContent = sample ? 'A sample with placeholder details. Real certificates carry the student\u2019s name, internship period and Unique ID.'
-        : 'Unique ID: ' + data.certificateId;
+      $('sub').textContent = sample ? 'A sample with placeholder details. Real certificates carry the student\u2019s name, internship period and Certificate ID.'
+        : 'Certificate ID: ' + data.certificateId;
       $('frame').hidden = false;
       C.draw($('cert'), data, 2246).then(function () {
         $('actions').hidden = false;
         $('note').hidden = false;
-        $('note').innerHTML = 'Anyone can confirm this certificate at <a href="verify.html?id=' + encodeURIComponent(data.certificateId) + '">' + P.esc(P.CFG.certificate.verifyUrl) + '</a> using the Unique ID.';
+        $('note').innerHTML = 'Anyone can confirm this certificate at <a href="verify.html?id=' + encodeURIComponent(data.certificateId) + '">' + P.esc(P.CFG.certificate.verifyUrl) + '</a> using the Certificate ID, or by scanning the QR code.';
       });
       function wire(btn, fn, label) {
         btn.addEventListener('click', function () {
