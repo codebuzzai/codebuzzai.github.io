@@ -18,7 +18,7 @@
     feeInr: 2000,                // fallbacks only: the live prices come from the API (/pricing)
     hardcopyFeeInr: 150,         // optional printed certificate, courier included
     referralRewardInr: 100,      // cashback per referred student who pays (keep in sync with the API)
-    paymentsEnabled: false,      // false = Pay button disabled with a "payment window will be enabled soon" note (set true when Razorpay is ready)
+    paymentsEnabled: true,       // false = Pay button disabled with a "payment window will be enabled soon" note (set true when Razorpay is ready)
     // Certificate template (assets/certificate.js). Students download it once an admin enables it.
     certificate: {
       program: 'CodeBuzz AI Internship Program',
