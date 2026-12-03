@@ -566,7 +566,6 @@ textarea.ctrl { min-height: 104px; resize: vertical; }
 /* ================= NAV ACTIONS ================= */
 .nav-actions { display: flex; gap: 10px; align-items: center; }
 @media (max-width: 520px) { .nav-actions .btn-ghost { display: none; } }
-
 /* ================= REFER & EARN ================= */
 .refer {
   display: grid; grid-template-columns: 1.1fr .9fr; gap: 56px; align-items: center;
@@ -939,7 +938,26 @@ section:has(> .legal) { padding-bottom: 80px; }
 .nav-links { gap: 24px; } .nav-links li:nth-child(3) { display: none; }
 @media (max-width: 1200px) { .nav-links li:nth-child(1) { display: none; } }
 @media (max-width: 1080px) { .nav-links { display: none; } }
-@media (max-width: 640px) { .nav-full { display: none; } }
+/* Landing page on phones: keep BOTH nav buttons visible and keep the full "Register for internship"
+   label (Meta ads tracking relies on it). To make room, the wordmark hides (the CB badge stays) and the
+   login label shortens to "Log in" on the narrowest phones. Scoped to .nav-landing so other pages' headers are unchanged. */
+.nav-landing .nav-actions .lbl-short { display: none; }
+@media (max-width: 640px) {
+  .nav-landing .nav-inner { gap: 12px; }
+  .nav-landing .logo > span { display: none; }
+  .nav-landing .nav-actions { gap: 8px; }
+  .nav-landing .nav-actions .btn-ghost { display: inline-flex; }
+  .nav-landing .nav-actions .btn-sm { padding: 8px 14px; font-size: .84rem; }
+}
+@media (max-width: 400px) {
+  .nav-landing .nav-actions .lbl-long { display: none; }
+  .nav-landing .nav-actions .lbl-short { display: inline; }
+}
+@media (max-width: 360px) {
+  .nav-landing .container { padding: 0 14px; }
+  .nav-landing .nav-actions { gap: 6px; }
+  .nav-landing .nav-actions .btn-sm { padding: 8px 11px; font-size: .8rem; }
+}
 
 /* Payment gateway not live yet */
 .pay-soon { display: block; padding: 12px 14px; border-radius: 12px; background: rgba(0, 194, 255, .08); border: 1px solid rgba(0, 194, 255, .25); color: var(--text); line-height: 1.5; }
