@@ -15,6 +15,11 @@
     // Keep in sync with internship/index.html and INTERNSHIP_BATCHES in the API's deploy.ps1
     batches: ['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14',
               '2026-12-21', '2026-12-28', '2027-01-04', '2027-01-11'],
+    // Batches closed early (full) even though they haven't started yet: shown as "closed" on the
+    // landing page and in the registration form. Started batches close automatically.
+    closedBatches: ['2026-12-07'],
+    // Registration for a batch closes this many days before it starts (1 = the day before), to send emails and prepare
+    closeDaysBefore: 1,
     feeInr: 2000,                // fallbacks only: the live prices come from the API (/pricing)
     hardcopyFeeInr: 150,         // optional printed certificate, courier included
     referralRewardInr: 100,      // cashback per referred student who pays (keep in sync with the API)

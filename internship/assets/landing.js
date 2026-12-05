@@ -125,11 +125,15 @@
     io.observe(mock);
   }
 
-  /* ---------- Batches: close a batch once it has started ---------- */
+  /* ---------- Batches: close a batch 1 day before it starts (closeDaysBefore), or early when listed in closedBatches ---------- */
+  var CB = window.CB_INTERNSHIP || {};
   var d = new Date();
-  var todayISO = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  d.setDate(d.getDate() + (CB.closeDaysBefore == null ? 1 : CB.closeDaysBefore));   // the last start date that is already closed
+  var cutoffISO = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  var closedEarly = CB.closedBatches || [];
   document.querySelectorAll('.batch[data-start]').forEach(function (b) {
-    if (b.getAttribute('data-start') <= todayISO) {
+    var s = b.getAttribute('data-start');
+    if (s <= cutoffISO || closedEarly.indexOf(s) !== -1) {
       b.classList.add('closed');
       b.removeAttribute('href');
       b.querySelector('.batch-cta').textContent = 'Registration closed';

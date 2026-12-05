@@ -88,12 +88,14 @@
   var DAYS = CFG.internshipDays || 14;
   var batch = $('batch');
 
-  // Scheduled batches that haven't started yet
+  // Scheduled batches still open for registration
+  var CLOSE_DAYS_BEFORE = CFG.closeDaysBefore == null ? 1 : CFG.closeDaysBefore;
   batch.appendChild(opt('', 'Select a batch'));
   (CFG.batches || []).forEach(function (s, i) {
     var start = fromISO(s), end = addDays(start, DAYS - 1);
     var o = opt(s, 'Batch ' + pad(i + 1) + ' · ' + nice(start) + ' → ' + nice(end));
-    if (start <= today) { o.disabled = true; o.textContent += ' (closed)'; }
+    // Registration closes 1 day before the batch starts (time to send emails and prepare), or early if listed in closedBatches
+    if (addDays(start, -CLOSE_DAYS_BEFORE) <= today || (CFG.closedBatches || []).indexOf(s) !== -1) { o.disabled = true; o.textContent += ' (closed)'; }
     batch.appendChild(o);
   });
 
